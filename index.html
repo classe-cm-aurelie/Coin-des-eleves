@@ -61,6 +61,9 @@ a.btn{text-decoration:none;font-size:14px;font-weight:bold;color:#fff;background
 .mem{aspect-ratio:1/0.8;border:3px solid var(--c);border-radius:12px;background:var(--c);color:var(--c);font:inherit;font-size:15px;font-weight:bold;cursor:pointer;padding:4px;display:flex;align-items:center;justify-content:center;text-align:center}
 .mem.vue{background:#fff;color:var(--texte)}.mem.trouvee{background:#d9f2df;color:var(--texte);border-color:#2E9A4B;cursor:default}
 @media(max-width:600px){.grille{grid-template-columns:repeat(3,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px 6px}.chl{color:var(--doux);font-size:13px;margin-right:4px}
+.chip{min-width:38px;height:38px;border-radius:50%;border:2px solid var(--c);background:#fff;font:inherit;font-weight:bold;cursor:pointer}.chip.fc{background:var(--c);color:#fff}
+.schema{display:block;width:100%;max-width:340px;margin:10px auto 2px;background:#fff;border-radius:10px;padding:4px}
 /*FINPLANCSS*/
 footer{text-align:center;color:var(--doux);font-size:13px;padding:24px 16px}
 </style></head><body>
@@ -146,13 +149,20 @@ async function chargePlan(code){if(PLANS[code])return PLANS[code];
  const it=CATALOGUE.find(x=>x.code===code&&(x.plan||x.pf));if(!it)return null;
  if(it.pf){PLANS[code]=JSON.parse(new TextDecoder().decode(await dechiffre('f/'+it.pf+'.bin')));return PLANS[code]}
  await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src=it.plan;sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc)});return PLANS[code]}
-let FAIT={};
-/* ===== Page d'écoute ouverte par QR code : #ecoute/<page> ===== */
-async function ecoutePage(nom){const i=CATALOGUE.find(x=>x.page===nom);
- if(!i){$('#main').innerHTML='<p class="vide">Cette page d\'écoute n\'est pas encore disponible.</p>';return}
- $('#main').innerHTML='<p class="vide">Chargement…</p>';let src=i.lien;
- try{if(i.f)src=URL.createObjectURL(new Blob([await dechiffre('f/'+i.f+'.bin')],{type:'text/html'}))}catch(e){$('#main').innerHTML='<p class="vide">Impossible d\'ouvrir cette page.</p>';return}
- $('#main').innerHTML=`<a class="retour" href="#anglais">← Retour à Anglais</a><iframe src="${src}" title="${esc(i.titre)}" style="width:100%;height:calc(100vh - 150px);min-height:600px;border:0;border-radius:14px;background:#fff;margin-top:8px"></iframe>`}
+function schema(f){if(!f)return'';const R='#C0392B',N='#333';
+ const v=(t,x,y,h)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="15" font-weight="700" fill="${h?R:N}">${esc(t)}</text>`;
+ if(f.k==='tr'){const tc=(f.t||'').replace('−','-');
+  return `<svg viewBox="0 0 320 70" class="schema" role="img" aria-label="schéma"><text x="42" y="12" text-anchor="middle" font-size="9" font-style="italic" fill="#888">état initial</text><text x="278" y="12" text-anchor="middle" font-size="9" font-style="italic" fill="#888">état final</text>
+  <rect x="2" y="18" width="80" height="34" fill="#fff" stroke="${N}" stroke-width="1.5"/><rect x="238" y="18" width="80" height="34" fill="#fff" stroke="${N}" stroke-width="1.5"/>
+  <line x1="84" y1="35" x2="228" y2="35" stroke="${N}" stroke-width="2"/><polygon points="236,35 226,29 226,41" fill="${N}"/>
+  ${v(f.a,42,40,f.hi==='a')}${v(f.b,278,40,f.hi==='b')}${v(f.t,160,28,f.hi==='t')}</svg>`}
+ if(f.k==='pt'){const num=x=>parseFloat(String(x).replace(/[\s  ]/g,'').replace(',','.'))||1;
+  const w=f.parts.map(num);const T=w.reduce((a,b)=>a+b,0);const mn=T*.18;const ww=w.map(x=>Math.max(x,mn));const S=ww.reduce((a,b)=>a+b,0);
+  let x=2,out='';f.parts.forEach((p,i)=>{const W=316*ww[i]/S;out+=`<rect x="${x}" y="52" width="${W}" height="34" fill="#fff" stroke="${N}" stroke-width="1.5"/>${v(p,x+W/2,74,f.hi===i)}`;x+=W});
+  return `<svg viewBox="0 0 320 96" class="schema" role="img" aria-label="schéma"><text x="160" y="10" text-anchor="middle" font-size="9" font-style="italic" fill="#888">le tout</text>
+  <rect x="2" y="14" width="316" height="30" fill="#fff" stroke="${N}" stroke-width="1.5"/>${v(f.tot,160,35,f.hi==='tot')}${out}</svg>`}
+ return''}
+let FAIT={},FC={};
 async function planPage(code){
  const mat=MATIERES.find(m=>CATALOGUE.some(i=>i.code===code&&i.matiere===m.id))||MATIERES[0];
  $('#main').innerHTML='<p class="vide">Chargement…</p>';
@@ -162,20 +172,26 @@ async function planPage(code){
  $('#main').innerHTML=`<div style="--c:${mat.c}"><a class="retour" href="#${mat.id}">← Retour à ${mat.nom}</a>
   <h2 class="titre">${mat.ic} ${esc(P.titre)} <small style="color:#999;font-size:14px">${code}</small></h2>
   <div class="bloc lecon"><h3>📘 La leçon</h3>${P.lecon.map(p=>'<p>'+fmt(p)+'</p>').join('')}</div>
-  ${Object.keys(par).sort().map(n=>`<h3 class="niv-t">Niveau ${n} · ${esc(P.niveaux[n-1]||'')}</h3>`+par[n].map(a=>`<button class="atel" data-c="${a.code}"><span class="num">${a.code}</span><span class="tt">${esc(a.title)}<small>${a.cards?a.cards.length+' questions':a.pairs.length+' paires'}</small></span><span class="fait" id="f${a.code.replace('.','_')}">${FAIT[code+a.code]||'▶'}</span></button>`).join('')).join('')}
+  ${Object.keys(par).sort().map(n=>`<h3 class="niv-t">Niveau ${n} · ${esc(P.niveaux[n-1]||'')}</h3>`+par[n].map(a=>`<button class="atel" data-c="${a.code}"><span class="num">${a.code}</span><span class="tt">${esc(a.title)}<small>${a.cards?a.cards.length+' questions':a.pairs.length+' paires'}</small></span><span class="fait" id="f${a.code.replace('.','_')}">${FAIT[code+a.code]||'▶'}</span></button>`+(a.choix?`<div class="chips" id="ch${a.code.replace('.','_')}"><span class="chl">Je choisis mon problème :</span>${chips(code,a)}</div>`:'')).join('')).join('')}
   <div id="jeu"></div></div>`;
- document.querySelectorAll('.atel').forEach(b=>b.onclick=()=>{jouer(P,P.ateliers.find(a=>a.code===b.dataset.c),mat);$('#jeu').scrollIntoView({behavior:'smooth'})})}
-function jouer(P,a,mat){
+ document.querySelectorAll('.atel').forEach(b=>b.onclick=()=>{jouer(P,P.ateliers.find(a=>a.code===b.dataset.c),mat);$('#jeu').scrollIntoView({behavior:'smooth'})});
+ document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{jouer(P,P.ateliers.find(a=>a.code===b.dataset.c),mat,+b.dataset.i);$('#jeu').scrollIntoView({behavior:'smooth'})})}
+function chips(code,a){return a.cards.map((c,i)=>`<button class="chip${FC[code+a.code+i]?' fc':''}" data-c="${a.code}" data-i="${i}" title="Problème ${i+1}">${FC[code+a.code+i]||i+1}</button>`).join('')}
+function majChips(P,a){const e=document.getElementById('ch'+a.code.replace('.','_'));if(e){e.innerHTML='<span class="chl">Je choisis mon problème :</span>'+chips(P.code,a);e.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{jouer(P,a,null,+b.dataset.i);$('#jeu').scrollIntoView({behavior:'smooth'})})}}
+function jouer(P,a,mat,start){
+ mat=mat||MATIERES.find(m=>CATALOGUE.some(i=>i.code===P.code&&i.matiere===m.id))||MATIERES[0];const choix=a.choix&&typeof start==='number';
  const J=$('#jeu');
  J.innerHTML=`<div class="jeu" style="--c:${mat.c}"><h3 style="margin:0;color:${mat.c}">${a.code} · ${esc(a.title)}</h3><div class="zone"></div></div>`;
  const Z=J.querySelector('.zone');
  const fin=(bon,tot)=>{FAIT[P.code+a.code]=bon===tot?'⭐':'✔';const e=document.getElementById('f'+a.code.replace('.','_'));if(e)e.textContent=FAIT[P.code+a.code];
-  Z.innerHTML=`<p class="carte">${bon===tot?'Bravo, tout est juste ! 🎉':'Atelier terminé : '+bon+' / '+tot}</p><button class="btn2 plein" id="rej">↻ Recommencer</button>`;$('#rej').onclick=()=>jouer(P,a,mat)};
+  Z.innerHTML=`<p class="carte">${bon===tot?'Bravo, tout est juste ! 🎉':'Atelier terminé : '+bon+' / '+tot}</p><button class="btn2 plein" id="rej">↻ Recommencer</button>${a.choix?' <button class="btn2" id="autre">Choisir un autre numéro</button>':''}`;$('#rej').onclick=()=>jouer(P,a,mat,a.choix?0:undefined);if(a.choix)$('#autre').onclick=()=>{J.innerHTML='';$('#ch'+a.code.replace('.','_')).scrollIntoView({behavior:'smooth'})}};
  if(a.type==='memory'){memory(Z,a,fin);return}
- const cartes=melange(a.type==='domino'?a.pairs.map(p=>({q:p[0],ans:p[1],pool:a.pairs.map(x=>x[1])})):a.cards);let k=0,bon=0;
+ const cartes=a.choix?a.cards:melange(a.type==='domino'?a.pairs.map(p=>({q:p[0],ans:p[1],pool:a.pairs.map(x=>x[1])})):a.cards);let k=choix?start:0,bon=0;
  const suivante=()=>{if(k>=cartes.length){fin(bon,cartes.length);return}
-  const c=cartes[k];const tete=`<p style="color:#888;margin:8px 0">Question ${k+1} / ${cartes.length}</p>`;
-  const apres=(ok,msg)=>{if(ok)bon++;k++;Z.insertAdjacentHTML('beforeend',`<div class="retourj ${ok?'ok':'ko'}">${msg}</div><button class="btn2 plein" id="sv">${k>=cartes.length?'Terminer':'Suivante →'}</button>`);$('#sv').onclick=suivante;$('#sv').focus()};
+  const c=cartes[k];const tete=`<p style="color:#888;margin:8px 0">${a.choix?'Problème':'Question'} ${k+1} / ${cartes.length}</p>`;
+  const apres=(ok,msg)=>{if(ok)bon++;if(a.choix){FC[P.code+a.code+k]=ok?'✔':'•';majChips(P,a)}k++;Z.insertAdjacentHTML('beforeend',`<div class="retourj ${ok?'ok':'ko'}">${msg}${schema(c.fig)}</div>${suiv()}`);suivBt()};
+  const suiv=()=>`<button class="btn2 plein" id="sv">${k>=cartes.length?'Terminer':(a.choix?'Problème suivant →':'Suivante →')}</button>${a.choix&&k<cartes.length?' <button class="btn2" id="autre">Choisir un autre numéro</button>':''}`;
+  const suivBt=()=>{$('#sv').onclick=suivante;$('#sv').focus();const o=document.getElementById('autre');if(o)o.onclick=()=>{J.innerHTML='';$('#ch'+a.code.replace('.','_')).scrollIntoView({behavior:'smooth'})}};
   if(a.type==='pince'||a.type==='domino'||a.type==='vf'){
    const ch=a.type==='pince'?c.ch:a.type==='vf'?['Vrai','Faux']:melange([c.ans].concat(melange(c.pool.filter(x=>x!==c.ans)).slice(0,3)));
    const bonne=a.type==='pince'?c.ch[c.ans]:a.type==='vf'?(c.v?'Vrai':'Faux'):c.ans;const q=a.type==='vf'?c.s:c.q;
@@ -187,8 +203,8 @@ function jouer(P,a,mat){
    Z.innerHTML=tete+inv+`<div class="carte">${esc(c.q).replace(/\n/g,'<br>')}</div><p style="margin:4px 0">${a.type==='erreur'?'Écris la bonne phrase :':'Écris ta réponse :'}</p><textarea class="saisie" rows="2" id="sa" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><br><button class="btn2 plein" id="vr" style="margin-top:8px">Je vérifie</button>`;
    $('#sa').focus();$('#vr').onclick=()=>{const v=$('#sa').value;if(!v.trim())return;$('#vr').remove();$('#sa').disabled=true;
     if(nrm2(v)===nrm2(c.ans)){apres(true,'✔ Juste ! '+esc(c.expl||''))}
-    else{Z.insertAdjacentHTML('beforeend',`<div class="retourj compare">Ta réponse : <b>${esc(v)}</b><br>La bonne réponse : <b>${esc(c.ans).replace(/\n/g,'<br>')}</b><br>${esc(c.expl||'')}<br><br>Alors, ta réponse était-elle juste ?<br><button class="btn2" id="oui">Oui, j'avais juste</button> <button class="btn2" id="non">Non, je me suis trompé(e)</button></div>`);
-     const clos=ok=>{if(ok)bon++;k++;Z.querySelector('.compare').remove();Z.insertAdjacentHTML('beforeend',`<div class="retourj ${ok?'ok':'ko'}">${ok?'✔ D\'accord, bien joué !':'✘ Ce n\'est pas grave, on apprend.'}</div><button class="btn2 plein" id="sv">${k>=cartes.length?'Terminer':'Suivante →'}</button>`);$('#sv').onclick=suivante;$('#sv').focus()};
+    else{Z.insertAdjacentHTML('beforeend',`<div class="retourj compare">Ta réponse : <b>${esc(v)}</b><br>La bonne réponse : <b>${esc(c.ans).replace(/\n/g,'<br>')}</b><br>${esc(c.expl||'')}${schema(c.fig)}<br>Alors, ta réponse était-elle juste ?<br><button class="btn2" id="oui">Oui, j'avais juste</button> <button class="btn2" id="non">Non, je me suis trompé(e)</button></div>`);
+     const clos=ok=>{if(ok)bon++;if(a.choix){FC[P.code+a.code+k]=ok?'✔':'•';majChips(P,a)}k++;Z.querySelector('.compare').remove();Z.insertAdjacentHTML('beforeend',`<div class="retourj ${ok?'ok':'ko'}">${ok?'✔ D\'accord, bien joué !':'✘ Ce n\'est pas grave, on apprend.'}${schema(c.fig)}</div>${suiv()}`);suivBt()};
      $('#oui').onclick=()=>clos(true);$('#non').onclick=()=>clos(false)}}}};
  suivante()}
 function memory(Z,a,fin){let sel=[],trouve=0,coups=0;
